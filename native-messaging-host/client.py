@@ -31,17 +31,22 @@ def converse_with_host(message: str, pipe_name: str) -> None:
     except ValueError:
         message = json.dumps(message)
 
-    # Send to host then wait for reply
-    pipe = get_pipe(pipe_name, os.O_WRONLY)
+    try:
+        pipe = get_pipe(pipe_name, os.O_WRONLY)
+    except OSError as e:
+        if e.errno == errno.ENXIO:
+            # No host is reading this FIFO.
+            return
+        raise
+
     try:
         send_to_host(message.encode(), pipe)
+        # reply = read_from_host(pipe)
     except OSError as e:
-        if e.errno == errno.EPIPE:
-            pass
-        else:
+        if e.errno != errno.EPIPE:
             raise
-    # reply = read_from_host(pipe)
-    # pipe.close()
+    finally:
+        os.close(pipe)
 
     # Return reply to stdout
     # sys.stdout.write(reply)

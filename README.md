@@ -28,6 +28,16 @@ chrome-client '{"focusWindowContaining": {"url": "pattern", "title": "pattern"}}
 
 Like `focus`, but brings the window to the front without switching to the matched tab.
 
+### `focusProfile` — Focus a profile's most recently used window
+
+``` bash
+chrome-client '{"focusProfile": "work"}'
+```
+
+Use the exact profile name set in the extension options. Only the matching
+profile brings its last-focused normal window to the front. The active tab
+stays selected. This command skips popups and does not create a new window.
+
 ### `getAllTabs` — List all open tabs
 
 ``` bash
@@ -51,6 +61,7 @@ Both `focus` and `focusWindowContaining` accept these search parameters:
 | `not_url`   | Exclude tabs by URL | JavaScript regex |
 | `not_title` | Exclude tabs by title | JavaScript regex |
 | `profile`   | Only match in this Chrome profile | Exact match |
+| `windowType` | Limit the search to a window type | Defaults to `normal`, use `popup` for popups |
 
 At least one of `url`, `title`, `not_url`, or `not_title` is required.
 

@@ -97,21 +97,24 @@ def show_help():
 USAGE:
     chrome-client '{"focus": {<search>}}'
     chrome-client '{"focusWindowContaining": {<search>}}'
+    chrome-client '{"focusProfile": "work"}'
     chrome-client '"getAllTabs"'
     chrome-client '"help"'
 
 COMMANDS:
     focus                    Focus a tab matching the criteria
     focusWindowContaining    Focus the window containing a matching tab
+    focusProfile             Focus the profile's last normal window without switching tabs
     getAllTabs               Get information about all open tabs
     help                     Show available commands from the extension
 
-SEARCH CRITERIA:
+SEARCH CRITERIA (focus and focusWindowContaining):
     url         URL pattern, glob-style (* wildcards)
     title       Title pattern, glob-style (* wildcards)
     not_url     Exclude tabs by URL (JavaScript regex)
     not_title   Exclude tabs by title (JavaScript regex)
     profile     Chrome profile name (must match name set in extension options)
+    windowType  Window type to search (default: normal)
 
     At least one of url, title, not_url, or not_title is required.
 

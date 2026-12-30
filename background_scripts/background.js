@@ -32,21 +32,30 @@ function focusWindowContainingTab (tab, port, profile) {
   reply('Focused window', port, profile)
 };
 
+async function getProfile () {
+  const { profile } = await chrome.storage.sync.get('profile')
+  return profile || 'default'
+}
+
 function findTab (search, callback, port) {
   assert(search.title || search.url || search.not_title || search.not_url,
     'in findAndFocusTab, when passing a table of search parameters, I need one of `title` or `url`')
 
   // Check for unexpected search properties
+  const allowed = [
+    'title', 'url', 'not_title', 'not_url', 'profile', 'windowType',
+  ]
   Object.keys(search).forEach((key) => {
-    if (!['title', 'url', 'not_title', 'not_url', 'profile'].includes(key)) {
+    if (!allowed.includes(key)) {
       console.log('warning: search includes unexpected key ' + key)
     }
   })
 
   // chrome.tabs.query query object from search object
-  const query = {}
-  search.windowType = search.windowType || 'normal';
-  ['title', 'url'].forEach((key) => search[key] && (query[key] = search[key]))
+  const query = { windowType: search.windowType || 'normal' }
+  for (const key of ['title', 'url']) {
+    if (search[key]) query[key] = search[key]
+  }
 
   function findTabs (search, callback, port, profile) {
     try {
@@ -73,8 +82,7 @@ function findTab (search, callback, port) {
   }
 
   // First check profile…
-  chrome.storage.sync.get('profile').then((items) => {
-    const profile = items.profile || 'default'
+  getProfile().then((profile) => {
     if (search.profile && (search.profile !== profile)) {
       // … if profile doesn't match, fail
       reply('findTab: Wrong profile - wanted:' + search.profile + '.', port, profile)
@@ -93,6 +101,30 @@ function findAndFocusTab (search, port) {
 
 function findAndFocusWindowContainingTab (search, port) {
   findTab(search, focusWindowContainingTab, port)
+}
+
+async function focusProfile (wanted, port) {
+  if (typeof wanted !== 'string' || !wanted.trim()) {
+    return reply('focusProfile: Expected a profile name.', port)
+  }
+
+  let profile
+  try {
+    profile = await getProfile()
+    if (profile !== wanted) {
+      return reply('focusProfile: Wrong profile - wanted:' + wanted + '.',
+        port, profile)
+    }
+
+    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] })
+    if (!win || !Number.isInteger(win.id) || win.id < 0) {
+      return reply('focusProfile: No normal window found.', port, profile)
+    }
+    await chrome.windows.update(win.id, { focused: true })
+  } catch (err) {
+    return reply('focusProfile: ' + err.message, port, profile)
+  }
+  reply('Focused window', port, profile)
 }
 
 function getAllTabs (port) {
@@ -116,6 +148,7 @@ function help (port) {
   reply(JSON.stringify([
     { 'focus': { 'title': '?', 'url': '?' } },
     { 'focusWindowContaining': { 'title': '?', 'url': '?' } },
+    { 'focusProfile': '?' },
     'getAllTabs',
     'help',
   ]), port, '??')
@@ -141,6 +174,8 @@ function connect () {
       } else if (command['focusWindowContaining']) {
         console.log('Focusing a window')
         findAndFocusWindowContainingTab(command['focusWindowContaining'], nativePort)
+      } else if (Object.hasOwn(command, 'focusProfile')) {
+        focusProfile(command.focusProfile, nativePort)
       } else if (command === 'getAllTabs') {
         console.log('getAllTabs')
         getAllTabs(nativePort)
